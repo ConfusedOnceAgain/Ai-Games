@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryptidOS 98 — Blackwood Field Station</title>
+  <style>
+    /* Classic 90s Win95/98 Beveled UI & Forest Theme */
+    :root {
+      --desktop-bg: #1e463a; /* Deep pine teal */
+      --win-bg: #c0c0c0;
+      --win-light: #dfdfdf;
+      --win-white: #ffffff;
+      --win-dark: #808080;
+      --win-black: #000000;
+      --title-active-a: #0a3c2f;
+      --title-active-b: #1e7358;
+      --title-inactive: #808080;
+      --crt-green: #4aff7c;
+      --amber: #ffb000;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--desktop-bg);
+      font-family: "MS Sans Serif", "Tahoma", "Courier New", monospace;
+      font-size: 12px;
+      color: #000;
+    }
+
+    /* Subtle CRT Scanline Overlay */
+    #crt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 99999;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.14) 0px,
+          rgba(0, 0, 0, 0.14) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.35) 100%);
+      transition: opacity 0.2s ease;
+    }
+    #crt-overlay.disabled {
+      opacity: 0;
+    }
+
+    /* Desktop Surface */
+    #desktop {
+      position: relative;
+      width: 100%;
+      height: calc(100% - 34px);
+      background-color: var(--desktop-bg);
+      background-image:
+        radial-gradient(circle at 20% 30%, rgba(45, 106, 79, 0.25) 0%, transparent 45%),
+        radial-gradient(circle at 80% 70%, rgba(16, 42, 34, 0.45) 0%, transparent 50%),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+      overflow: hidden;
+    }
+
+    /* Desktop Icons */
+    #desktop-icons {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 1;
+    }
+
+    .desktop-icon {
+      width: 78px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      padding: 4px 2px;
+      border: 1px solid transparent;
+    }
+
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .desktop-icon.selected {
+      background: rgba(10, 60, 47, 0.7);
+      border: 1px dotted #dfdfdf;
+    }
+
+    .desktop-icon svg {
+      width: 34px;
+      height: 34px;
+      margin-bottom: 4px;
+      filter: drop-shadow(1px 2px 0px rgba(0,0,0,0.45));
+    }
+
+    .desktop-icon span {
+      color: #f0f7f4;
+      font-size: 11px;
+      line-height: 1.2;
+      text-shadow: 1px 1px 1px #000;
+      word-break: break-word;
+    }
+
+    /* Bevel Helpers */
+    .bevel-out {
+      background: var(--win-bg);
+      border-top: 2px solid var(--win-white);
+      border-left: 2px solid var(--win-white);
+      border-right: 2px solid var(--win-black);
+      border-bottom: 2px solid var(--win-black);
+      box-shadow: inset -1px -1px 0 var(--win-dark), inset 1px 1px 0 var(--win-light);
+    }
+
+    .bevel-in {
+      border-top: 2px solid var(--win-dark);
+      border-left: 2px solid var(--win-dark);
+      border-right: 2px solid var(--win-white);
+      border-bottom: 2px solid var(--win-white);
+      box-shadow: inset 1px 1px 0 var(--win-black), inset -1px -1px 0 var(--win-light);
+    }
+
+    .win-btn {
+      background: var(--win-bg);
+      border-top: 2px solid var(--win-white);
+      border-left: 2px solid var(--win-white);
+      border-right: 2px solid var(--win-black);
+      border-bottom: 2px solid var(--win-black);
+      box-shadow: inset -1px -1px 0 var(--win-dark);
+      padding: 3px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      color: #000;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .win-btn:active, .win-btn.active {
+      border-top: 2px solid var(--win-black);
+      border-left: 2px solid var(--win-black);
+      border-right: 2px solid var(--win-white);
+      border-bottom: 2px solid var(--win-white);
+      box-shadow: inset 1px 1px 0 var(--win-dark);
+      padding: 4px 9px 2px 11px;
+    }
+
+    /* Windows */
+    .window {
+      position: absolute;
+      min-width: 280px;
+      max-width: 96vw;
+      max-height: calc(100% - 10px);
+      display: none;
+      flex-direction: column;
+      padding: 2px;
+      z-index: 10;
+    }
+
+    .window.open {
+      display: flex;
+    }
+
+    .title-bar {
+      background: linear-gradient(90deg, var(--title-active-a), var(--title-active-b));
+      color: #fff;
+      padding: 3px 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: bold;
+      font-size: 12px;
+      cursor: grab;
+      letter-spacing: 0.3px;
+    }
+
+    .title-bar:active {
+      cursor: grabbing;
+    }
+
+    .window.inactive .title-bar {
+      background: var(--title-inactive);
+      color: #dfdfdf;
+    }
+
+    .title-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .title-controls {
+      display: flex;
+      gap: 2px;
+    }
+
+    .title-btn {
+      width: 16px;
+      height: 15px;
+      background: var(--win-bg);
+      color: #000;
+      border-top: 1px solid #fff;
+      border-left: 1px solid #fff;
+      border-right: 1px solid #000;
+      border-bottom: 1px solid #000;
+      font-size: 10px;
+      font-weight: bold;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .title-btn:active {
+      border-top: 1px solid #000;
+      border-left: 1px solid #000;
+      border-right: 1px solid #fff;
+      border-bottom: 1px solid #fff;
+    }
+
+    .window-menu {
+      background: var(--win-bg);
+      border-bottom: 1px solid var(--win-dark);
+      padding: 2px 6px;
+      font-size: 11px;
+      display: flex;
+      gap: 12px;
+    }
+
+    .window-body {
+      padding: 6px;
+      flex: 1;
+      overflow: auto;
+      background: var(--win-bg);
+    }
+
+    .status-bar {
+      border-top: 1px solid var(--win-dark);
+      padding: 2px 6px;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--win-bg);
+    }
+
+    /* Taskbar */
+    #taskbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+      z-index: 9000;
+      gap: 4px;
+    }
+
+    #start-btn {
+      font-weight: bold;
+      font-size: 12px;
+      height: 26px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    #taskbar-windows {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      overflow-x: auto;
+      padding: 0 4px;
+    }
+
+    .task-item {
+      height: 24px;
+      max-width: 150px;
+      min-width: 90px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11px;
+      justify-content: flex-start;
+    }
+
+    .task-item.active-win {
+      background: #d4d4d4;
+      font-weight: bold;
+      border-top: 2px solid var(--win-black);
+      border-left: 2px solid var(--win-black);
+      border-right: 2px solid var(--win-white);
+      border-bottom: 2px solid var(--win-white);
+    }
+
+    #system-tray {
+      height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px;
+      font-size: 11px;
+      font-family: "Courier New", monospace;
+      font-weight: bold;
+    }
+
+    .tray-btn {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 3px;
+    }
+    .tray-btn:hover {
+      background: rgba(0,0,0,0.08);
+    }
+
+    /* Start Menu */
+    #start-menu {
+      position: fixed;
+      bottom: 34px;
+      left: 2px;
+      width: 215px;
+      display: none;
+      z-index: 9500;
+      padding: 2px;
+    }
+
+    #start-menu.open {
+      display: flex;
+    }
+
+    #start-banner {
+      width: 26px;
+      background: linear-gradient(180deg, #0a3c2f, #1e7358);
+      color: #a8f0c6;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-weight: bold;
+      font-size: 15px;
+      letter-spacing: 2px;
+      padding: 8px 3px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    #start-items {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--win-bg);
+    }
+
+    .start-item {
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .start-item:hover {
+      background: var(--title-active-a);
+      color: #fff;
+    }
+
+    .start-sep {
+      height: 1px;
+      background: var(--win-dark);
+      border-bottom: 1px solid #fff;
+      margin: 2px 4px;
+    }
+
+    /* TrailCam Viewer Specific */
+    #cam-viewport {
+      position: relative;
+      width: 100%;
+      height: 240px;
+      background: #041208;
+      overflow: hidden;
+    }
+    #cam-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .cam-hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: "Courier New", monospace;
+      color: var(--crt-green);
+      text-shadow: 0 0 6px rgba(74, 255, 124, 0.7);
+      font-size: 12px;
+    }
+    .cam-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .rec-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #ff2a2a;
+      border-radius: 50%;
+      margin-right: 4px;
+      animation: blink 1s infinite;
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.2; }
+    }
+    #cam-flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Evidence Log */
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 8px;
+    }
+    .evidence-card {
+      background: #fff;
+      padding: 4px;
+      border: 1px solid var(--win-dark);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .evidence-card img {
+      width: 100%;
+      height: 76px;
+      object-fit: cover;
+      background: #0a1f12;
+      border: 1px solid #000;
+    }
+    .meter-track {
+      width: 100%;
+      height: 16px;
+      background: #000;
+      padding: 2px;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 18%;
+      background: linear-gradient(90deg, #2ecc71, #f1c40f, #e74c3c);
+      transition: width 0.4s ease;
+    }
+
+    /* Field Map */
+    #map-wrap {
+      position: relative;
+      width: 100%;
+      height: 260px;
+      background: #102418;
+      overflow: hidden;
+    }
+    #map-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Audio Analyzer */
+    #audio-canvas {
+      width: 100%;
+      height: 120px;
+      background: #031109;
+      display: block;
+    }
+
+    /* Notepad */
+    #notepad-text {
+      width: 100%;
+      height: 230px;
+      resize: none;
+      font-family: "Courier New", monospace;
+      font-size: 12px;
+      padding: 6px;
+      border: none;
+      outline: none;
+      user-select: text;
+      background: #fffef6;
+      color: #111;
+    }
+
+    /* Toast / System Message Box */
+    #sys-toast {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      min-width: 240px;
+      max-width: 320px;
+      display: none;
+      z-index: 10000;
+      padding: 2px;
+    }
+    #sys-toast.show {
+      display: block;
+    }
+    #shutdown-screen {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      color: #ffb000;
+      font-family: "Courier New", monospace;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100000;
+      text-align: center;
+      gap: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CRT Scanlines Overlay -->
+  <div id="crt-overlay"></div>
+
+  <!-- Shutdown / Log Off Screen -->
+  <div id="shutdown-screen">
+    <div style="font-size: 20px; font-weight: bold;">It is now safe to turn off your field terminal.</div>
+    <div style="font-size: 13px; color: #7ce89e;">Blackwood Sector Uplink Disconnected.</div>
+    <button class="win-btn" id="reboot-btn">REBOOT CRYPTIDOS 98</button>
+  </div>
+
+  <!-- Toast Notification Dialog -->
+  <div id="sys-toast" class="bevel-out">
+    <div class="title-bar" style="cursor: default;">
+      <span>CryptidOS Alert</span>
+      <button class="title-btn" onclick="hideToast()">X</button>
+    </div>
+    <div style="padding: 10px; font-size: 12px;" id="sys-toast-msg"></div>
+  </div>
+
+  <!-- Desktop -->
+  <div id="desktop">
+    <!-- Desktop Icons -->
+    <div id="desktop-icons">
+      <div class="desktop-icon" ondblclick="openWindow('win-cam')" onclick="selectIcon(this)">
+        <svg viewBox="0 0 32 32"><rect x="3" y="8" width="20" height="14" rx="2" fill="#5b6e58" stroke="#000" stroke-width="1.5"/><circle cx="13" cy="15" r="5" fill="#1b3a24" stroke="#000"/><circle cx="13" cy="15" r="2.5" fill="#4aff7c"/><polygon points="23,11 29,8 29,22 23,19" fill="#3e4d3c" stroke="#000"/><circle cx="7" cy="11" r="1.5" fill="#ff3b30"/></svg>
+        <span>TrailCam Viewer</span>
+      </div>
+
+      <div class="desktop-icon" ondblclick="openWindow('win-evidence')" onclick="selectIcon(this)">
+        <svg viewBox="0 0 32 32"><path d="M3 8h10l2 3h14v15H3z" fill="#e6c465" stroke="#000" stroke-width="1.5"/><path d="M3 12h26" stroke="#a68329"/><ellipse cx="16" cy="19" rx="3.5" ry="5" fill="#5c3a21"/><circle cx="13" cy="13.5" r="1.2" fill="#5c3a21"/><circle cx="16" cy="12.5" r="1.3" fill="#5c3a21"/><circle cx="19" cy="13.5" r="1.2" fill="#5c3a21"/></svg>
+        <span>Evidence Log</span>
+      </div>
+
+      <div class="desktop-icon" ondblclick="openWindow('win-map')" onclick="selectIcon(this)">
+        <svg viewBox="0 0 32 32"><polygon points="3,6 11,4 21,7 29,5 29,25 21,27 11,24 3,26" fill="#9bc59d" stroke="#000" stroke-width="1.5"/><line x1="11" y1="4" x2="11" y2="24" stroke="#466b48"/><line x1="21" y1="7" x2="21" y2="27" stroke="#466b48"/><circle cx="15" cy="14" r="2.5" fill="#e74c3c" stroke="#000"/></svg>
+        <span>Field Map</span>
+      </div>
+
+      <div class="desktop-icon" ondblclick="openWindow('win-audio')" onclick="selectIcon(this)">
+        <svg viewBox="0 0 32 32"><rect x="3" y="5" width="26" height="22" fill="#1e2d24" stroke="#000" stroke-width="1.5"/><polyline points="5,16 9,16 11,9 14,23 17,12 20,20 22,16 27,16" fill="none" stroke="#4aff7c" stroke-width="2"/></svg>
+        <span>Audio Analyzer</span>
+      </div>
+
+      <div class="desktop-icon" ondblclick="openWindow('win-notes')" onclick="selectIcon(this)">
+        <svg viewBox="0 0 32 32"><rect x="6" y="3" width="20" height="26" fill="#fffef2" stroke="#000" stroke-width="1.5"/><line x1="9" y1="9" x2="23" y2="9" stroke="#333"/><line x1="9" y1="13" x2="23" y2="13" stroke="#333"/><line x1="9" y1="17" x2="20" y2="17" stroke="#333"/><line x1="9" y1="21" x2="22" y2="21" stroke="#333"/></svg>
+        <span>Field Notes.txt</span>
+      </div>
+
+      <div class="desktop-icon" ondblclick="openWindow('win-bin')" onclick="selectIcon(this)">
+        <svg viewBox="0 0 32 32"><polygon points="8,9 24,9 22,27 10,27" fill="#c7d0d6" stroke="#000" stroke-width="1.5"/><rect x="6" y="6" width="20" height="3" fill="#9aa5ad" stroke="#000"/><line x1="13" y1="12" x2="13.5" y2="24" stroke="#555"/><line x1="16" y1="12" x2="16" y2="24" stroke="#555"/><line x1="19" y1="12" x2="18.5" y2="24" stroke="#555"/></svg>
+        <span>Recycle Bin</span>
+      </div>
+    </div>
+
+    <!-- 1. TrailCam Viewer Window -->
+    <div id="win-cam" class="window bevel-out open" style="width: 480px; top: 28px; left: 120px;">
+      <div class="title-bar" data-win="win-cam">
+        <div class="title-bar-left"><span>TrailCam Viewer — [LIVE]</span></div>
+        <div class="title-controls">
+          <button class="title-btn" onclick="minimizeWindow('win-cam')">_</button>
+          <button class="title-btn" onclick="closeWindow('win-cam')">X</button>
+        </div>
+      </div>
+      <div class="window-menu">
+        <span>File</span><span>Feed</span><span>IR Mode</span><span>Help</span>
+      </div>
+      <div class="window-body">
+        <div id="cam-viewport" class="bevel-in">
+          <canvas id="cam-canvas" width="460" height="240"></canvas>
+          <div class="cam-hud">
+            <div class="cam-row">
+              <span><span class="rec-dot"></span>REC &nbsp;<span id="cam-name-hud">CAM 01 - CEDAR CREEK</span></span>
+              <span id="cam-signal-hud">IR: ACTIVE</span>
+            </div>
+            <div class="cam-row">
+              <span id="cam-status-hud">MOTION: NOMINAL</span>
+              <span id="cam-timestamp">1998-10-14 23:42:08</span>
+            </div>
+          </div>
+          <div id="cam-flash"></div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">
+          <button class="win-btn active" id="btn-cam-0" onclick="switchCam(0)">CAM 01</button>
+          <button class="win-btn" id="btn-cam-1" onclick="switchCam(1)">CAM 02</button>
+          <button class="win-btn" id="btn-cam-2" onclick="switchCam(2)">CAM 03</button>
+          <button class="win-btn" id="btn-cam-3" onclick="switchCam(3)">CAM 04</button>
+          <button class="win-btn" style="margin-left:auto; font-weight:bold;" onclick="triggerBait()">Ping Bait</button>
+          <button class="win-btn" style="font-weight:bold; color:#7a0000;" onclick="snapPhoto()">Snap Photo</button>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span id="cam-bottom-status">Uplink stable. Awaiting motion anomaly...</span>
+        <span>640x480 NV-GREEN</span>
+      </div>
+    </div>
+
+    <!-- 2. Evidence Log Window -->
+    <div id="win-evidence" class="window bevel-out" style="width: 450px; top: 75px; left: 260px;">
+      <div class="title-bar" data-win="win-evidence">
+        <div class="title-bar-left"><span>Evidence Log — Sector 4B</span></div>
+        <div class="title-controls">
+          <button class="title-btn" onclick="minimizeWindow('win-evidence')">_</button>
+          <button class="title-btn" onclick="closeWindow('win-evidence')">X</button>
+        </div>
+      </div>
+      <div class="window-body">
+        <div style="background:#fff; padding:6px; border:1px solid #808080; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:4px;">
+            <span>Sasquatch Presence Confidence:</span>
+            <span id="confidence-pct">18%</span>
+          </div>
+          <div class="meter-track bevel-in">
+            <div class="meter-fill" id="confidence-bar"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom:8px; font-size:11px;">
+          <div class="bevel-in" style="flex:1; padding:5px; background:#f4f4f0;">
+            <b>Cast #04-A:</b><br>Length: 17.5 in<br>Width: 7.2 in<br>Mid-tarsal break: YES
+          </div>
+          <div class="bevel-in" style="flex:1; padding:5px; background:#f4f4f0;">
+            <b>Hair Sample #09:</b><br>Color: Reddish-brown<br>Medulla: Absent<br>Lab Status: Pending
+          </div>
+        </div>
+
+        <div style="font-weight:bold; margin-bottom:4px;">Captured Trail Cam Photos (<span id="photo-count">0</span>):</div>
+        <div class="evidence-grid bevel-in" id="evidence-photos" style="min-height:105px; padding:6px; background:#dfdfdf;">
+          <div id="no-photos-msg" style="color:#555; grid-column: 1 / -1; text-align:center; padding:24px 0;">
+            No photos captured yet.<br>Open TrailCam Viewer and click "Snap Photo".
+          </div>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span>Database: CRYPTID.MDB</span>
+        <span>Blackwood Forestry</span>
+      </div>
+    </div>
+
+    <!-- 3. Field Map Window -->
+    <div id="win-map" class="window bevel-out" style="width: 440px; top: 100px; left: 320px;">
+      <div class="title-bar" data-win="win-map">
+        <div class="title-bar-left"><span>Field Map — Blackwood National Forest</span></div>
+        <div class="title-controls">
+          <button class="title-btn" onclick="minimizeWindow('win-map')">_</button>
+          <button class="title-btn" onclick="closeWindow('win-map')">X</button>
+        </div>
+      </div>
+      <div class="window-body">
+        <div id="map-wrap" class="bevel-in">
+          <canvas id="map-canvas" width="420" height="260"></canvas>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+          <span style="font-size:11px;">Click a CAM pin to switch feed.</span>
+          <button class="win-btn" onclick="triggerRadarPing()">Radar Sweep</button>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span id="map-status">Grid: 44.12°N 78.89°W</span>
+        <span>Pins: 4 CAM / 2 BAIT</span>
+      </div>
+    </div>
+
+    <!-- 4. Audio Analyzer Window -->
+    <div id="win-audio" class="window bevel-out" style="width: 420px; top: 140px; left: 190px;">
+      <div class="title-bar" data-win="win-audio">
+        <div class="title-bar-left"><span>Audio Analyzer — Spectrogram v1.4</span></div>
+        <div class="title-controls">
+          <button class="title-btn" onclick="minimizeWindow('win-audio')">_</button>
+          <button class="title-btn" onclick="closeWindow('win-audio')">X</button>
+        </div>
+      </div>
+      <div class="window-body">
+        <div class="bevel-in">
+          <canvas id="audio-canvas" width="400" height="120"></canvas>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">
+          <button class="win-btn" onclick="playSound('wind')">Wind</button>
+          <button class="win-btn" onclick="playSound('owl')">Owl</button>
+          <button class="win-btn" onclick="playSound('twig')">Twig Snap</button>
+          <button class="win-btn" onclick="playSound('knock')">Wood Knock</button>
+          <button class="win-btn" style="font-weight:bold; color:#7a0000;" onclick="playSound('howl')">Sasquatch Howl</button>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span id="audio-status">Ready (Web Audio Synth)</span>
+        <span>44.1 kHz MONO</span>
+      </div>
+    </div>
+
+    <!-- 5. Field Notes.txt Window -->
+    <div id="win-notes" class="window bevel-out" style="width: 390px; top: 90px; left: 160px;">
+      <div class="title-bar" data-win="win-notes">
+        <div class="title-bar-left"><span>Field Notes.txt — Notepad</span></div>
+        <div class="title-controls">
+          <button class="title-btn" onclick="minimizeWindow('win-notes')">_</button>
+          <button class="title-btn" onclick="closeWindow('win-notes')">X</button>
+        </div>
+      </div>
+      <div class="window-menu">
+        <span>File</span><span>Edit</span><span>Search</span><span>Help</span>
+      </div>
+      <div class="window-body" style="padding:2px;">
+        <textarea id="notepad-text" class="bevel-in">BLACKWOOD NATIONAL FOREST — RANGER LOG
+--------------------------------------
+Oct 11, 1998:
+Three distinct "wood knocks" heard from the ridge
+behind Cedar Creek at 02:14. Not a woodpecker—too
+loud, resonated through the valley.
+
+Oct 13, 1998:
+Found 17.5" barefoot impressions in wet clay near
+Old Mill. Stride length ~52 inches. Smell of wet
+sulfur and pine needles lingering in the brush.
+
+Oct 14, 1998:
+Set bait stations with apples and jerky. If
+anything triggers CAM 01-04 tonight, SNAP PHOTO
+immediately and log it in Evidence Log.
+
+[Type your own field observations below:]
+> </textarea>
+      </div>
+    </div>
+
+    <!-- 6. Recycle Bin Window -->
+    <div id="win-bin" class="window bevel-out" style="width: 360px; top: 180px; left: 280px;">
+      <div class="title-bar" data-win="win-bin">
+        <div class="title-bar-left"><span>Recycle Bin</span></div>
+        <div class="title-controls">
+          <button class="title-btn" onclick="minimizeWindow('win-bin')">_</button>
+          <button class="title-btn" onclick="closeWindow('win-bin')">X</button>
+        </div>
+      </div>
+      <div class="window-body">
+        <div class="bevel-in" style="background:#fff; padding:8px; min-height:150px; display:flex; flex-wrap:wrap; gap:14px; align-content:flex-start;">
+          <div style="width:88px; text-align:center; font-size:11px; cursor:pointer;" onclick="showToast('Just a blurry pine tree branch. Definitely not a cryptid.')">
+            <div style="font-size:28px;">🖼️</div>
+            <span>Blurry_Photo_01.jpg</span>
+          </div>
+          <div style="width:88px; text-align:center; font-size:11px; cursor:pointer;" onclick="showToast('Confirmed by forestry lab: 100% Black Bear scat.')">
+            <div style="font-size:28px;">📄</div>
+            <span>Bear_Scat.jpg</span>
+          </div>
+          <div style="width:88px; text-align:center; font-size:11px; cursor:pointer;" onclick="showToast('Zipper clearly visible on the back. Nice try, Dave.')">
+            <div style="font-size:28px;">🦍</div>
+            <span>Definitely_Just_a_Guy_in_a_Suit.bmp</span>
+          </div>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span>3 object(s)</span>
+        <span>1.42 MB</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Start Menu -->
+  <div id="start-menu" class="bevel-out">
+    <div id="start-banner">CryptidOS 98</div>
+    <div id="start-items">
+      <div class="start-item" onclick="openWindow('win-cam'); toggleStartMenu(false)">📹 TrailCam Viewer</div>
+      <div class="start-item" onclick="openWindow('win-evidence'); toggleStartMenu(false)">📁 Evidence Log</div>
+      <div class="start-item" onclick="openWindow('win-map'); toggleStartMenu(false)">🗺️ Field Map</div>
+      <div class="start-item" onclick="openWindow('win-audio'); toggleStartMenu(false)">📊 Audio Analyzer</div>
+      <div class="start-item" onclick="openWindow('win-notes'); toggleStartMenu(false)">📝 Field Notes.txt</div>
+      <div class="start-item" onclick="openWindow('win-bin'); toggleStartMenu(false)">🗑️ Recycle Bin</div>
+      <div class="start-sep"></div>
+      <div class="start-item" onclick="toggleCRT(); toggleStartMenu(false)">📺 Toggle CRT Filter</div>
+      <div class="start-item" onclick="shutDown()">⏻ Log Off / Shut Down</div>
+    </div>
+  </div>
+
+  <!-- Bottom Taskbar -->
+  <div id="taskbar" class="bevel-out">
+    <button id="start-btn" class="win-btn" onclick="toggleStartMenu()">
+      <svg width="16" height="16" viewBox="0 0 16 16"><polygon points="8,1 3,8 6,8 2,13 14,13 10,8 13,8" fill="#1e7358" stroke="#000" stroke-width="0.8"/><rect x="7" y="13" width="2" height="2" fill="#5c3a21"/></svg>
+      <span>START</span>
+    </button>
+
+    <div id="taskbar-windows"></div>
+
+    <div id="system-tray" class="bevel-in">
+      <span style="color:#0a3c2f;">UPLINK: 56K</span>
+      <span class="tray-btn" id="crt-tray-btn" onclick="toggleCRT()" title="Toggle CRT Overlay">CRT</span>
+      <span class="tray-btn" id="sound-tray-btn" onclick="toggleSound()" title="Toggle Sound">🔊</span>
+      <span id="live-clock">23:42</span>
+    </div>
+  </div>
+
+  <script>
+    /* State & Globals */
+    let topZ = 20;
+    let activeWinId = 'win-cam';
+    let soundEnabled = true;
+    let currentCam = 0;
+    let sightingTimer = 0; // frames left for Bigfoot sighting
+    let sightingX = 0.5;
+    let capturedPhotos = [];
+    let confidence = 18;
+    let radarAngle = 0;
+    let radarActive = 0;
+    let audioCtx = null;
+    let analyser = null;
+    let audioData = new Uint8Array(64);
+
+    const cams = [
+      { id: 0, name: 'CAM 01 - CEDAR CREEK', mapX: 90, mapY: 85, trees: 7 },
+      { id: 1, name: 'CAM 02 - PINE RIDGE',  mapX: 290, mapY: 65, trees: 10 },
+      { id: 2, name: 'CAM 03 - OLD MILL',    mapX: 165, mapY: 185, trees: 5 },
+      { id: 3, name: 'CAM 04 - BEAR CAVE',   mapX: 335, mapY: 190, trees: 8 }
+    ];
+
+    /* Clock */
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('live-clock').textContent = `${hh}:${mm}`;
+      document.getElementById('cam-timestamp').textContent = `1998-10-14 ${hh}:${mm}:${ss}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    /* Toast */
+    let toastTimeout;
+    function showToast(msg) {
+      const el = document.getElementById('sys-toast');
+      document.getElementById('sys-toast-msg').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.remove('show'), 3800);
+    }
+    function hideToast() {
+      document.getElementById('sys-toast').classList.remove('show');
+    }
+
+    /* Desktop Icon Selection */
+    function selectIcon(el) {
+      document.querySelectorAll('.desktop-icon').forEach(i => i.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    /* Window Management */
+    function openWindow(id) {
+      const win = document.getElementById(id);
+      if (!win) return;
+      win.classList.add('open');
+      focusWindow(id);
+      renderTaskbar();
+    }
+
+    function closeWindow(id) {
+      const win = document.getElementById(id);
+      if (!win) return;
+      win.classList.remove('open');
+      renderTaskbar();
+    }
+
+    function minimizeWindow(id) {
+      const win = document.getElementById(id);
+      if (!win) return;
+      win.classList.remove('open');
+      win.dataset.minimized = 'true';
+      renderTaskbar();
+    }
+
+    function focusWindow(id) {
+      document.querySelectorAll('.window').forEach(w => w.classList.add('inactive'));
+      const win = document.getElementById(id);
+      if (win) {
+        win.classList.remove('inactive');
+        win.style.zIndex = ++topZ;
+        win.dataset.minimized = 'false';
+        activeWinId = id;
+      }
+      renderTaskbar();
+    }
+
+    function renderTaskbar() {
+      const bar = document.getElementById('taskbar-windows');
+      bar.innerHTML = '';
+      document.querySelectorAll('.window').forEach(w => {
+        const isOpen = w.classList.contains('open');
+        const isMin = w.dataset.minimized === 'true';
+        if (isOpen || isMin) {
+          const btn = document.createElement('button');
+          btn.className = 'win-btn task-item' + (isOpen && w.id === activeWinId ? ' active-win' : '');
+          const title = w.querySelector('.title-bar-left span').textContent.split('—')[0].trim();
+          btn.textContent = title;
+          btn.onclick = () => {
+            if (isOpen && w.id === activeWinId) {
+              minimizeWindow(w.id);
+            } else {
+              openWindow(w.id);
+            }
+          };
+          bar.appendChild(btn);
+        }
+      });
+    }
+
+    // Make windows draggable & focusable
+    document.querySelectorAll('.window').forEach(w => {
+      w.addEventListener('mousedown', () => focusWindow(w.id));
+    });
+
+    let dragState = null;
+    document.querySelectorAll('.title-bar[data-win]').forEach(bar => {
+      bar.addEventListener('mousedown', (e) => {
+        if (e.target.classList.contains('title-btn')) return;
+        const win = document.getElementById(bar.dataset.win);
+        focusWindow(win.id);
+        dragState = {
+          win,
+          startX: e.clientX,
+          startY: e.clientY,
+          origLeft: win.offsetLeft,
+          origTop: win.offsetTop
+        };
+      });
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragState) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      dragState.win.style.left = Math.max(0, dragState.origLeft + dx) + 'px';
+      dragState.win.style.top = Math.max(0, dragState.origTop + dy) + 'px';
+    });
+
+    window.addEventListener('mouseup', () => { dragState = null; });
+
+    /* Start Menu & Controls */
+    function toggleStartMenu(force) {
+      const menu = document.getElementById('start-menu');
+      if (typeof force === 'boolean') {
+        menu.classList.toggle('open', force);
+      } else {
+        menu.classList.toggle('open');
+      }
+    }
+
+    document.getElementById('desktop').addEventListener('mousedown', () => toggleStartMenu(false));
+
+    function toggleCRT() {
+      document.getElementById('crt-overlay').classList.toggle('disabled');
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-tray-btn').textContent = soundEnabled ? '🔊' : '🔇';
+      showToast(soundEnabled ? 'Audio output enabled.' : 'Audio muted.');
+    }
+
+    function shutDown() {
+      toggleStartMenu(false);
+      document.getElementById('shutdown-screen').style.display = 'flex';
+    }
+    document.getElementById('reboot-btn').onclick = () => {
+      document.getElementById('shutdown-screen').style.display = 'none';
+    };
+
+    /* TrailCam Viewer */
+    const camCanvas = document.getElementById('cam-canvas');
+    const camCtx = camCanvas.getContext('2d');
+
+    function switchCam(index) {
+      currentCam = index;
+      document.getElementById('cam-name-hud').textContent = cams[index].name;
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('btn-cam-' + i).classList.toggle('active', i === index);
+      }
+      document.getElementById('cam-bottom-status').textContent = `Switched to ${cams[index].name}`;
+    }
+
+    function triggerBait() {
+      sightingTimer = 110; // ~1.8s sighting
+      sightingX = 0.25 + Math.random() * 0.5;
+      document.getElementById('cam-status-hud').textContent = 'MOTION: ANOMALY DETECTED!';
+      document.getElementById('cam-bottom-status').textContent = 'Bait pinged! Movement in tree line!';
+      playSound('twig');
+    }
+
+    function snapPhoto() {
+      const flash = document.getElementById('cam-flash');
+      flash.style.opacity = '0.85';
+      setTimeout(() => flash.style.opacity = '0', 180);
+
+      const dataUrl = camCanvas.toDataURL('image/png');
+      const caughtBigfoot = sightingTimer > 0;
+      const camLabel = cams[currentCam].name.split(' - ')[0];
+      capturedPhotos.push({ url: dataUrl, label: camLabel, cryptid: caughtBigfoot });
+
+      if (caughtBigfoot) {
+        confidence = Math.min(99, confidence + 22);
+        showToast(`CLEAR ANOMALY CAPTURED on ${camLabel}! Evidence Log updated.`);
+      } else {
+        confidence = Math.min(99, confidence + 4);
+        showToast(`Photo saved from ${camLabel}. (No clear figure detected)`);
+      }
+      updateEvidenceUI();
+    }
+
+    function updateEvidenceUI() {
+      document.getElementById('photo-count').textContent = capturedPhotos.length;
+      document.getElementById('confidence-pct').textContent = confidence + '%';
+      document.getElementById('confidence-bar').style.width = confidence + '%';
+
+      const grid = document.getElementById('evidence-photos');
+      if (capturedPhotos.length > 0) {
+        grid.innerHTML = '';
+        capturedPhotos.slice().reverse().forEach((p, idx) => {
+          const card = document.createElement('div');
+          card.className = 'evidence-card';
+          card.innerHTML = `
+            <img src="${p.url}" alt="Capture" />
+            <div style="font-size:10px; font-weight:bold;">${p.label} ${p.cryptid ? '<span style="color:#a00;">[ANOMALY]</span>' : ''}</div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+    }
+
+    function drawCam() {
+      const w = camCanvas.width;
+      const h = camCanvas.height;
+
+      // Night-vision forest backdrop
+      const grad = camCtx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#06200d');
+      grad.addColorStop(1, '#0d3818');
+      camCtx.fillStyle = grad;
+      camCtx.fillRect(0, 0, w, h);
+
+      // Moon glow
+      camCtx.fillStyle = 'rgba(130, 255, 160, 0.12)';
+      camCtx.beginPath();
+      camCtx.arc(w * 0.78, h * 0.25, 36, 0, Math.PI * 2);
+      camCtx.fill();
+
+      // Trees silhouette
+      const count = cams[currentCam].trees;
+      camCtx.fillStyle = '#031207';
+      for (let i = 0; i < count; i++) {
+        const tx = ((i * 97 + currentCam * 43) % (w - 30)) + 15;
+        const tw = 14 + (i % 3) * 8;
+        camCtx.fillRect(tx, 0, tw, h);
+      }
+
+      // Ground fog
+      camCtx.fillStyle = 'rgba(74, 255, 124, 0.08)';
+      camCtx.fillRect(0, h - 55, w, 55);
+
+      // Bigfoot Sighting
+      if (sightingTimer > 0) {
+        sightingTimer--;
+        const sx = sightingX * w;
+        const sy = h - 98;
+        camCtx.save();
+        camCtx.fillStyle = 'rgba(2, 8, 3, 0.92)';
+        // Body
+        camCtx.beginPath();
+        camCtx.ellipse(sx, sy + 32, 22, 42, 0, 0, Math.PI * 2);
+        camCtx.fill();
+        // Shoulders & head
+        camCtx.beginPath();
+        camCtx.arc(sx, sy - 14, 15, 0, Math.PI * 2);
+        camCtx.fill();
+        // Glowing eyeshine
+        camCtx.fillStyle = '#d4ff6a';
+        camCtx.fillRect(sx - 6, sy - 17, 3, 2);
+        camCtx.fillRect(sx + 3, sy - 17, 3, 2);
+        camCtx.restore();
+
+        if (sightingTimer === 0) {
+          document.getElementById('cam-status-hud').textContent = 'MOTION: NOMINAL';
+        }
+      } else if (Math.random() < 0.0025) {
+        sightingTimer = 75;
+        sightingX = 0.2 + Math.random() * 0.6;
+        document.getElementById('cam-status-hud').textContent = 'MOTION: ANOMALY DETECTED!';
+      }
+
+      // Static Noise Speckle
+      for (let i = 0; i < 240; i++) {
+        const nx = Math.random() * w;
+        const ny = Math.random() * h;
+        camCtx.fillStyle = Math.random() > 0.5 ? 'rgba(100,255,140,0.16)' : 'rgba(0,0,0,0.28)';
+        camCtx.fillRect(nx, ny, 2, 2);
+      }
+
+      requestAnimationFrame(drawCam);
+    }
+
+    /* Field Map */
+    const mapCanvas = document.getElementById('map-canvas');
+    const mapCtx = mapCanvas.getContext('2d');
+
+    function triggerRadarPing() {
+      radarActive = 100;
+      radarAngle = 0;
+      document.getElementById('map-status').textContent = 'Sweeping sector for thermal spikes...';
+      playSound('knock');
+    }
+
+    mapCanvas.addEventListener('click', (e) => {
+      const rect = mapCanvas.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (mapCanvas.width / rect.width);
+      const my = (e.clientY - rect.top) * (mapCanvas.height / rect.height);
+      cams.forEach(c => {
+        const dist = Math.hypot(mx - c.mapX, my - c.mapY);
+        if (dist < 18) {
+          switchCam(c.id);
+          openWindow('win-cam');
+          showToast(`Map link: Switched to ${c.name}`);
+        }
+      });
+    });
+
+    function drawMap() {
+      const w = mapCanvas.width;
+      const h = mapCanvas.height;
+      mapCtx.fillStyle = '#0e2417';
+      mapCtx.fillRect(0, 0, w, h);
+
+      // Topographic grid
+      mapCtx.strokeStyle = 'rgba(74, 255, 124, 0.14)';
+      mapCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 35) {
+        mapCtx.beginPath(); mapCtx.moveTo(x, 0); mapCtx.lineTo(x, h); mapCtx.stroke();
+      }
+      for (let y = 0; y < h; y += 35) {
+        mapCtx.beginPath(); mapCtx.moveTo(0, y); mapCtx.lineTo(w, y); mapCtx.stroke();
+      }
+
+      // Contour loops
+      mapCtx.strokeStyle = 'rgba(134, 214, 148, 0.25)';
+      [35, 65, 95].forEach(r => {
+        mapCtx.beginPath();
+        mapCtx.ellipse(180, 120, r * 1.4, r * 0.85, 0.3, 0, Math.PI * 2);
+        mapCtx.stroke();
+      });
+
+      // Radar sweep
+      if (radarActive > 0) {
+        radarActive--;
+        radarAngle += 0.08;
+        mapCtx.strokeStyle = 'rgba(74, 255, 124, 0.7)';
+        mapCtx.lineWidth = 2;
+        mapCtx.beginPath();
+        mapCtx.moveTo(w / 2, h / 2);
+        mapCtx.lineTo(w / 2 + Math.cos(radarAngle) * 260, h / 2 + Math.sin(radarAngle) * 260);
+        mapCtx.stroke();
+
+        // Heat blip near active cam
+        mapCtx.fillStyle = 'rgba(255, 80, 60, 0.85)';
+        mapCtx.beginPath();
+        mapCtx.arc(cams[currentCam].mapX + 24, cams[currentCam].mapY - 12, 5, 0, Math.PI * 2);
+        mapCtx.fill();
+      }
+
+      // Bait markers
+      mapCtx.fillStyle = '#ffb000';
+      [[130, 110], [270, 145]].forEach(([bx, by]) => {
+        mapCtx.fillRect(bx - 4, by - 4, 8, 8);
+        mapCtx.fillText('BAIT', bx + 7, by + 3);
+      });
+
+      // Camera pins
+      mapCtx.font = 'bold 10px monospace';
+      cams.forEach(c => {
+        const isActive = c.id === currentCam;
+        mapCtx.fillStyle = isActive ? '#ff3b30' : '#4aff7c';
+        mapCtx.beginPath();
+        mapCtx.arc(c.mapX, c.mapY, isActive ? 7 : 5, 0, Math.PI * 2);
+        mapCtx.fill();
+        mapCtx.strokeStyle = '#000';
+        mapCtx.stroke();
+        mapCtx.fillStyle = '#d4f5dd';
+        mapCtx.fillText(c.name.split(' - ')[0], c.mapX + 10, c.mapY + 3);
+      });
+
+      requestAnimationFrame(drawMap);
+    }
+
+    /* Audio Analyzer (Web Audio API) */
+    const audioCanvas = document.getElementById('audio-canvas');
+    const aCtx = audioCanvas.getContext('2d');
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        audioData = new Uint8Array(analyser.frequencyBinCount);
+        analyser.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const status = document.getElementById('audio-status');
+
+      if (type === 'knock') {
+        status.textContent = 'Playing: Wood Knock (Tree Slam)';
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.14);
+        g.gain.setValueAtTime(0.7, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(g); g.connect(analyser);
+        osc.start(now); osc.stop(now + 0.24);
+      } else if (type === 'howl') {
+        status.textContent = 'Playing: Unidentified Sasquatch Howl';
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(340, now + 0.6);
+        osc.frequency.linearRampToValueAtTime(190, now + 1.4);
+        g.gain.setValueAtTime(0.01, now);
+        g.gain.linearRampToValueAtTime(0.28, now + 0.35);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+        osc.connect(g); g.connect(analyser);
+        osc.start(now); osc.stop(now + 1.55);
+      } else if (type === 'owl') {
+        status.textContent = 'Playing: Great Horned Owl';
+        [0, 0.35].forEach(offset => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(390, now + offset);
+          g.gain.setValueAtTime(0.25, now + offset);
+          g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.25);
+          osc.connect(g); g.connect(analyser);
+          osc.start(now + offset); osc.stop(now + offset + 0.28);
+        });
+      } else if (type === 'twig' || type === 'wind') {
+        status.textContent = type === 'twig' ? 'Playing: Twig Snap' : 'Playing: Pine Wind';
+        const dur = type === 'twig' ? 0.12 : 1.0;
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (type === 'twig' ? 0.6 : 0.18);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(type === 'twig' ? 0.6 : 0.25, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(g); g.connect(analyser);
+        src.start(now);
+      }
+    }
+
+    function drawAudio() {
+      const w = audioCanvas.width;
+      const h = audioCanvas.height;
+      aCtx.fillStyle = '#031109';
+      aCtx.fillRect(0, 0, w, h);
+
+      aCtx.strokeStyle = '#4aff7c';
+      aCtx.lineWidth = 2;
+      aCtx.beginPath();
+
+      if (analyser) {
+        analyser.getByteTimeDomainData(audioData);
+        const slice = w / audioData.length;
+        for (let i = 0; i < audioData.length; i++) {
+          const v = audioData[i] / 128.0;
+          const y = (v * h) / 2;
+          if (i === 0) aCtx.moveTo(0, y);
+          else aCtx.lineTo(i * slice, y);
+        }
+      } else {
+        aCtx.moveTo(0, h / 2);
+        aCtx.lineTo(w, h / 2);
+      }
+      aCtx.stroke();
+      requestAnimationFrame(drawAudio);
+    }
+
+    /* Boot */
+    window.onload = () => {
+      renderTaskbar();
+      drawCam();
+      drawMap();
+      drawAudio();
+    };
+  </script>
+</body>
+</html>
